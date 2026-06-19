@@ -12,7 +12,7 @@ import (
 var (
 	ErrPIDExists  = errors.New("PID file already exists with an active process")
 	ErrLockFailed = errors.New("failed to acquire a lock on the PID file")
-	ErrParams     = errors.New("Invalid params")
+	ErrParams     = errors.New("invalid params")
 )
 
 // CreateOrUpdatePIDFile ensures that a PID file exists and contains the current process's PID.
@@ -24,6 +24,9 @@ func CreateOrUpdatePIDFile(params ...string) error {
 	}
 	pid, err := readPIDValue(params[0])
 	if err != nil {
+		return fmt.Errorf("error reading PID file: %w", err)
+	}
+	if pid > 0 {
 		active, err := isProcessActive(pid)
 		if err != nil {
 			return fmt.Errorf("error checking process activity: %w", err)
@@ -37,7 +40,7 @@ func CreateOrUpdatePIDFile(params ...string) error {
 
 // createPIDFile creates or updates the PID file with the current process's PID.
 func createPIDFile(params []string) error {
-	pf, err := os.OpenFile(params[0], os.O_RDWR|os.O_CREATE, 0644)
+	pf, err := os.OpenFile(params[0], os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0644)
 	if err != nil {
 		return fmt.Errorf("error opening PID file: %w", err)
 	}
@@ -62,12 +65,18 @@ func createPIDFile(params []string) error {
 	// Не проверяем ошибки т.к. невозможность сменить пользователя и группу не является ошибкой создания PID файла
 	// В данной точке корректный PID файл создан успешно
 	// выполняется опциональная часть по смене пользователя/группы (актуально только для root)
-	uidS, _ := user.Lookup(params[1])
+	uidS, err := user.Lookup(params[1])
+	if err != nil {
+		return nil
+	}
 	uid, _ := strconv.Atoi(uidS.Uid)
 	gid, _ := strconv.Atoi(uidS.Gid)
 
 	if len(params) == 3 {
-		gidS, _ := user.LookupGroup(params[2])
+		gidS, err := user.LookupGroup(params[2])
+		if err != nil {
+			return nil
+		}
 		gid, _ = strconv.Atoi(gidS.Gid)
 	}
 
