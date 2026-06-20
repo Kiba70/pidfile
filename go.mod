@@ -1,3 +1,3 @@
 module github.com/Kiba70/pidfile
 
-go 1.25.5
+go 1.25.1
